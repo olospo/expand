@@ -256,7 +256,7 @@ if ($pathway_count === 1) {
   $insights_count = count(get_field('insights'));
   // Work out correct class
   if ($insights_count === 1) {
-    $column_class  = 'twelve columns';
+    $column_class  = 'six columns';
     $items_per_row = 1;
   } elseif ($insights_count === 2 || $insights_count === 4) {
     $column_class  = 'six columns';
@@ -321,75 +321,84 @@ if ($pathway_count === 1) {
 </section>
 <?php endif; ?>
 
-<?php if ( have_rows('exhibits') ) : ?>
-<!-- Exhibits -->
 <?php
-  $exhibits_count = count(get_field('exhibits'));
-  // Work out correct class
-  if ($exhibits_count === 1) {
-    $column_class  = 'twelve columns';
-    $items_per_row = 1;
-  } elseif ($exhibits_count === 2 || $exhibits_count === 4) {
-    $column_class  = 'six columns';
-    $items_per_row = 2;
-  } elseif ($exhibits_count === 3 || $exhibits_count === 5 || $exhibits_count === 6) {
-    $column_class  = 'one-third column';
-    $items_per_row = 3;
-  } else {
-    $column_class  = 'three columns';
-    $items_per_row = 4;
-  }
+$videos = get_field('exhibits');
+
+if (!empty($videos)) :
 ?>
-<section class="offering insights hidden-section always-show">
+
+<!-- Videos -->
+<section class="offering product-videos hidden-section always-show">
   <div class="container">
-    <h2>Exhibits</h2>
-    <?php 
-      $i = 0;
-      while ( have_rows('exhibits') ) : the_row();
-        if ($i % $items_per_row === 0) {
-          if ($i > 0) echo '</div>';
-          echo '<div class="row">';
-        }
-        $title       = get_sub_field('exhibits_title');
-        $description = get_sub_field('exhibits_description');
-        $btn_text    = get_sub_field('button_text');
-        $btn_type    = get_sub_field('button_type');
-        $btn_url = '';
-        if ($btn_type === 'link') {
-          $btn_url = get_sub_field('button_link');
-        }
-        if ($btn_type === 'file') {
-          $file = get_sub_field('button_file');
-          if (is_array($file) && isset($file['url'])) {
-            $btn_url = $file['url'];
-          } else {
-            $btn_url = $file;
+    <h2>Videos</h2>
+    <?php foreach (array_chunk($videos, 2) as $video_row) : ?>
+      <div class="row">
+        <?php foreach ($video_row as $video) :
+          $title       = $video['exhibits_title'];
+          $description = $video['exhibits_description'];
+          // Convert YouTube URL to an embed URL.
+          $youtube_url = $video['youtube_video'] ?? '';
+          $video_id    = '';
+          $video_url   = '';
+          
+          if ($youtube_url) {
+            $parts = wp_parse_url($youtube_url);
+            $host  = strtolower($parts['host'] ?? '');
+            $path  = $parts['path'] ?? '';
+          
+            if ($host === 'youtu.be') {
+              $video_id = trim($path, '/');
+            } elseif (in_array($host, [
+              'youtube.com',
+              'www.youtube.com',
+              'm.youtube.com',
+              'www.youtube-nocookie.com'
+            ], true)) {
+              if (!empty($parts['query'])) {
+                parse_str($parts['query'], $params);
+                $video_id = $params['v'] ?? '';
+              }
+          
+              if (preg_match('~^/(embed|shorts|live)/([^/]+)~', $path, $matches)) {
+                $video_id = $matches[2];
+              }
+            }
+          
+            if (is_string($video_id) && preg_match('/^[a-zA-Z0-9_-]{11}$/', $video_id)) {
+              $video_url = 'https://www.youtube-nocookie.com/embed/' . $video_id;
+            }
           }
-        }
-    ?>
-      <article class="card <?php echo esc_attr($column_class); ?>">
-        <?php if ($title) : ?>
-          <h3><?php echo esc_html($title); ?></h3>
-        <?php endif; ?>
-        <?php if ($description) : ?>
-          <?php echo wp_kses_post($description); ?>
-        <?php endif; ?>
-        <?php if ($btn_url && $btn_text) : ?>
-          <a class="button"
-             href="<?php echo esc_url($btn_url); ?>"
-             target="_blank"
-             <?php echo ($btn_type === 'file') ? 'download' : ''; ?>>
-            <?php echo esc_html($btn_text); ?>
-          </a>
-        <?php endif; ?>
-      </article>
-    <?php 
-      $i++; 
-      endwhile; 
-      echo '</div>'; 
-    ?>
+        ?>
+          <article class="card video-card six columns">
+            <div class="video-wrapper">
+              <iframe
+                src="<?php echo esc_url($video_url); ?>"
+                title="<?php echo esc_attr($title ?: 'Video'); ?>"
+                width="560"
+                height="315"
+                loading="lazy"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowfullscreen>
+              </iframe>
+            </div>
+            <?php if ($title || $description) : ?>
+              <div class="video-content">
+                <?php if ($title) : ?>
+                  <h3><?php echo esc_html($title); ?></h3>
+                <?php endif; ?>
+                <?php if ($description) : ?>
+                  <?php echo wp_kses_post($description); ?>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php endforeach; ?>
   </div>
 </section>
+
 <?php endif; ?>
 
 <?php if ( have_rows('testimonials') ) : ?>
