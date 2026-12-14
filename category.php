@@ -12,7 +12,6 @@ $news_page_link = $news_page ? get_permalink( $news_page->ID ) : home_url( '/ins
 $category_labels = array(
   'news'          => 'News',
   'insight'       => 'Insights',
-  'event'         => 'Events',
   'press-release' => 'Press Releases',
   'report'        => 'Reports',
   'whitepaper'    => 'Whitepapers',
@@ -47,6 +46,7 @@ $categories = get_categories( array(
       </a>
 
       <?php foreach ( $categories as $cat_obj ) : ?>
+        <?php if ( $cat_obj->slug === 'event' ) continue; ?>
         <?php
           $label = $category_labels[ $cat_obj->slug ] ?? $cat_obj->name;
 

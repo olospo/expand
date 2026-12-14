@@ -2,7 +2,6 @@
 get_header(); ?>
 
 <section class="hero news">
-  <div class="shapes one"></div><div class="shapes two"></div><div class="shapes three"></div><div class="shapes four"></div><div class="shapes five"></div><div class="overlay"></div>
   <div class="container">
     <h1>News</h1>
   </div>

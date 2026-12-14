@@ -6,7 +6,6 @@ while ( have_posts() ) : the_post();
 $category_labels = array(
   'news'          => 'News',
   'insight'       => 'Insights',
-  'event'         => 'Events',
   'press-release' => 'Press Releases',
   'report'        => 'Reports',
   'whitepaper'    => 'Whitepapers',
@@ -42,6 +41,7 @@ $news_events = new WP_Query( array(
       </a>
 
       <?php foreach ( $categories as $cat_obj ) : ?>
+        <?php if ( $cat_obj->slug === 'event' ) continue; ?>
         <?php $label = $category_labels[ $cat_obj->slug ] ?? $cat_obj->name; ?>
 
         <a href="<?php echo esc_url( get_category_link( $cat_obj->term_id ) ); ?>">
