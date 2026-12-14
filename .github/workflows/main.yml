@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@main
+
       - name: FTP-Deploy-Action
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -20,4 +21,6 @@ jobs:
           server-dir: wp-content/themes/expand/
           username: ${{ secrets.MAIN_FTP_USERNAME }}
           password: ${{ secrets.MAIN_FTP_PASSWORD }}
-          # Requires secrets to be added to the repo (Settings > Secrets)
+          timeout: 60000
+          log-level: verbose
+          dry-run: true
