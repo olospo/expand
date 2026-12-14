@@ -11,12 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@main
+
       - name: FTP-Deploy-Action
-        uses: SamKirkland/FTP-Deploy-Action@4.0.0
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
           server: ${{ secrets.MAIN_SERVER_IP }}
           port: 21
-          server-dir: domains/bcgexpand.com/public_html/wp-content/themes/expand/
+          protocol: ftp
+          server-dir: wp-content/themes/expand/
           username: ${{ secrets.MAIN_FTP_USERNAME }}
           password: ${{ secrets.MAIN_FTP_PASSWORD }}
-          # Requires secrets to be added to the repo (Settings > Secrets)
+          timeout: 30000
+          dry-run: false
