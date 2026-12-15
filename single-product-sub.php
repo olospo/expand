@@ -249,156 +249,200 @@ if ($pathway_count === 1) {
 <?php endif; ?>
 <!-- End of Pathway loop -->
 
-
-<?php if ( have_rows('insights') ) : ?>
-<!-- Insights -->
 <?php
-  $insights_count = count(get_field('insights'));
-  // Work out correct class
-  if ($insights_count === 1) {
-    $column_class  = 'six columns';
-    $items_per_row = 1;
-  } elseif ($insights_count === 2 || $insights_count === 4) {
-    $column_class  = 'six columns';
-    $items_per_row = 2;
-  } elseif ($insights_count === 3 || $insights_count === 5 || $insights_count === 6) {
-    $column_class  = 'one-third column';
-    $items_per_row = 3;
-  } else {
-    $column_class  = 'three columns';
-    $items_per_row = 4;
+$insights = get_field('insights') ?: [];
+$legacy_videos = get_field('exhibits') ?: [];
+// Convert YouTube links into embed URLs.
+$get_video_url = static function ($link) {
+  if (is_array($link)) {
+    $link = $link['url'] ?? '';
   }
+  if (!is_string($link) || !$link) {
+    return '';
+  }
+  $parts = wp_parse_url($link);
+  $host  = strtolower($parts['host'] ?? '');
+  $path  = $parts['path'] ?? '';
+  $video_id = '';
+  if ($host === 'youtu.be') {
+    $video_id = trim($path, '/');
+  } elseif (in_array($host, [
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+    'youtube-nocookie.com',
+    'www.youtube-nocookie.com'
+  ], true)) {
+    if (!empty($parts['query'])) {
+      parse_str($parts['query'], $params);
+      $video_id = $params['v'] ?? '';
+    }
+    if (preg_match('~^/(embed|shorts|live)/([^/]+)~', $path, $matches)) {
+      $video_id = $matches[2];
+    }
+  }
+  if (is_string($video_id) && preg_match('/^[a-zA-Z0-9_-]{11}$/', $video_id)) {
+    return 'https://www.youtube-nocookie.com/embed/' . $video_id;
+  }
+  return '';
+};
+$items = [];
+$video_urls = [];
+// Prepare existing Insights.
+foreach ($insights as $insight) {
+  // Backwards compatibility for existing rows.
+  $type = $insight['insight_type'] ?? 'manual';
+  if (!in_array($type, ['manual', 'post', 'video'], true)) {
+    $type = 'manual';
+  }
+  $insight['insight_type'] = $type;
+  if ($type === 'video') {
+    $video_url = $get_video_url($insight['youtube_video'] ?? '');
+    if (!$video_url) {
+      continue;
+    }
+    $insight['video_url'] = $video_url;
+    $video_urls[] = $video_url;
+  } elseif ($type === 'post') {
+    $post_id = $insight['insight_post'] ?? 0;
+    if ($post_id instanceof WP_Post) {
+      $post_id = $post_id->ID;
+    }
+    $post_id = absint($post_id);
+    if (!$post_id || get_post_status($post_id) !== 'publish') {
+      continue;
+    }
+    $insight['insight_post'] = $post_id;
+  }
+  $items[] = $insight;
+}
+// Temporarily support videos from the old Exhibits repeater.
+foreach ($legacy_videos as $video) {
+  $video_url = $get_video_url($video['youtube_video'] ?? '');
+  // Skip invalid videos and videos already added to Insights.
+  if (!$video_url || in_array($video_url, $video_urls, true)) {
+    continue;
+  }
+  $items[] = [
+    'insight_type'        => 'video',
+    'insight_title'       => $video['exhibits_title'] ?? '',
+    'insight_description' => $video['exhibits_description'] ?? '',
+    'video_url'           => $video_url
+  ];
+  $video_urls[] = $video_url;
+}
+if (!empty($items)) :
 ?>
+<!-- Insights -->
 <section class="offering insights hidden-section always-show">
   <div class="container">
     <h2>Insights</h2>
-    <?php 
-      $i = 0;
-      while ( have_rows('insights') ) : the_row();
-        if ($i % $items_per_row === 0) {
-          if ($i > 0) echo '</div>';
-          echo '<div class="row">';
-        }
-        $title       = get_sub_field('insight_title');
-        $description = get_sub_field('insight_description');
-        $btn_text    = get_sub_field('button_text');
-        $btn_type    = get_sub_field('button_type');
-        $btn_url = '';
-        if ($btn_type === 'link') {
-          $btn_url = get_sub_field('button_link');
-        }
-        if ($btn_type === 'file') {
-          $file = get_sub_field('button_file');
-          if (is_array($file) && isset($file['url'])) {
-            $btn_url = $file['url'];
-          } else {
-            $btn_url = $file;
-          }
-        }
-    ?>
-      <article class="card <?php echo esc_attr($column_class); ?>">
-        <?php if ($title) : ?>
-          <h3><?php echo esc_html($title); ?></h3>
-        <?php endif; ?>
-        <?php if ($description) : ?>
-          <?php echo wp_kses_post($description); ?>
-        <?php endif; ?>
-        <?php if ($btn_url && $btn_text) : ?>
-          <a class="button"
-             href="<?php echo esc_url($btn_url); ?>"
-             target="_blank"
-             <?php echo ($btn_type === 'file') ? 'download' : ''; ?>>
-            <?php echo esc_html($btn_text); ?>
-          </a>
-        <?php endif; ?>
-      </article>
-    <?php 
-      $i++; 
-      endwhile; 
-      echo '</div>'; 
-    ?>
-  </div>
-</section>
-<?php endif; ?>
-
-<?php
-$videos = get_field('exhibits');
-
-if (!empty($videos)) :
-?>
-
-<!-- Videos -->
-<section class="offering product-videos hidden-section always-show">
-  <div class="container">
-    <h2>Videos</h2>
-    <?php foreach (array_chunk($videos, 2) as $video_row) : ?>
+    <?php foreach (array_chunk($items, 2) as $insight_row) : ?>
       <div class="row">
-        <?php foreach ($video_row as $video) :
-          $title       = $video['exhibits_title'];
-          $description = $video['exhibits_description'];
-          // Convert YouTube URL to an embed URL.
-          $youtube_url = $video['youtube_video'] ?? '';
-          $video_id    = '';
-          $video_url   = '';
-          
-          if ($youtube_url) {
-            $parts = wp_parse_url($youtube_url);
-            $host  = strtolower($parts['host'] ?? '');
-            $path  = $parts['path'] ?? '';
-          
-            if ($host === 'youtu.be') {
-              $video_id = trim($path, '/');
-            } elseif (in_array($host, [
-              'youtube.com',
-              'www.youtube.com',
-              'm.youtube.com',
-              'www.youtube-nocookie.com'
-            ], true)) {
-              if (!empty($parts['query'])) {
-                parse_str($parts['query'], $params);
-                $video_id = $params['v'] ?? '';
-              }
-          
-              if (preg_match('~^/(embed|shorts|live)/([^/]+)~', $path, $matches)) {
-                $video_id = $matches[2];
-              }
-            }
-          
-            if (is_string($video_id) && preg_match('/^[a-zA-Z0-9_-]{11}$/', $video_id)) {
-              $video_url = 'https://www.youtube-nocookie.com/embed/' . $video_id;
-            }
-          }
+        <?php foreach ($insight_row as $insight) :
+          $type        = $insight['insight_type'];
+          $title       = $insight['insight_title'] ?? '';
+          $description = $insight['insight_description'] ?? '';
         ?>
-          <article class="card video-card six columns">
-            <div class="video-wrapper">
-              <iframe
-                src="<?php echo esc_url($video_url); ?>"
-                title="<?php echo esc_attr($title ?: 'Video'); ?>"
-                width="560"
-                height="315"
-                loading="lazy"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                allowfullscreen>
-              </iframe>
-            </div>
-            <?php if ($title || $description) : ?>
-              <div class="video-content">
-                <?php if ($title) : ?>
-                  <h3><?php echo esc_html($title); ?></h3>
-                <?php endif; ?>
-                <?php if ($description) : ?>
-                  <?php echo wp_kses_post($description); ?>
-                <?php endif; ?>
+          <?php if ($type === 'manual') : ?>
+            <!-- Manual Insight -->
+            <?php
+              $image    = $insight['insight_image'] ?? '';
+              $btn_text = $insight['button_text'] ?? '';
+              $btn_type = $insight['button_type'] ?? '';
+              $btn_url  = '';
+              if ($btn_type === 'link') {
+                $btn_url = $insight['button_link'] ?? '';
+              }
+              if ($btn_type === 'file') {
+                $file = $insight['button_file'] ?? '';
+                if (is_array($file)) {
+                  $btn_url = $file['url'] ?? '';
+                } elseif (is_numeric($file)) {
+                  $btn_url = wp_get_attachment_url($file);
+                } else {
+                  $btn_url = $file;
+                }
+              }
+            ?>
+            <article class="card insight-manual six columns">
+              <?php if ($image) : ?>
+                <div class="insight-image">
+                  <?php echo wp_get_attachment_image($image, 'large'); ?>
+                </div>
+              <?php endif; ?>
+              <?php if ($title) : ?>
+                <h3><?php echo esc_html($title); ?></h3>
+              <?php endif; ?>
+              <?php if ($description) : ?>
+                <?php echo wp_kses_post($description); ?>
+              <?php endif; ?>
+              <?php if ($btn_url && $btn_text) : ?>
+                <a class="button"
+                   href="<?php echo esc_url($btn_url); ?>"
+                   target="_blank"
+                   rel="noopener"
+                   <?php echo ($btn_type === 'file') ? 'download' : ''; ?>>
+                  <?php echo esc_html($btn_text); ?>
+                </a>
+              <?php endif; ?>
+            </article>
+          <?php elseif ($type === 'post') : ?>
+            <!-- WordPress Post -->
+            <?php
+              $post_id    = $insight['insight_post'];
+              $post_url   = get_permalink($post_id);
+              $post_title = get_the_title($post_id);
+            ?>
+            <article class="card insight-post six columns">
+              <?php if (has_post_thumbnail($post_id)) : ?>
+                <div class="insight-image">
+                  <a href="<?php echo esc_url($post_url); ?>">
+                    <?php echo get_the_post_thumbnail($post_id, 'large'); ?>
+                  </a>
+                </div>
+              <?php endif; ?>
+              <h3><?php echo esc_html($post_title); ?></h3>
+              <?php if ($description) : ?>
+                <?php echo wp_kses_post($description); ?>
+              <?php endif; ?>
+              <a class="button"
+                 href="<?php echo esc_url($post_url); ?>">
+                Read more
+              </a>
+            </article>
+          <?php elseif ($type === 'video') : ?>
+            <!-- YouTube Video -->
+            <article class="card video-card six columns">
+              <div class="video-wrapper">
+                <iframe
+                  src="<?php echo esc_url($insight['video_url']); ?>"
+                  title="<?php echo esc_attr($title ?: 'Video'); ?>"
+                  width="560"
+                  height="315"
+                  loading="lazy"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowfullscreen>
+                </iframe>
               </div>
-            <?php endif; ?>
-          </article>
+              <?php if ($title || $description) : ?>
+                <div class="video-content">
+                  <?php if ($title) : ?>
+                    <h3><?php echo esc_html($title); ?></h3>
+                  <?php endif; ?>
+                  <?php if ($description) : ?>
+                    <?php echo wp_kses_post($description); ?>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
+            </article>
+          <?php endif; ?>
         <?php endforeach; ?>
       </div>
     <?php endforeach; ?>
   </div>
 </section>
-
 <?php endif; ?>
 
 <?php if ( have_rows('testimonials') ) : ?>
