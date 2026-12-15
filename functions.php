@@ -436,3 +436,33 @@ require_once 'functions/post-visibility.php';
 
 // Disable XML-RPC
 add_filter( 'xmlrpc_enabled', '__return_false' );
+
+
+/**
+ * Register custom TinyMCE button.
+ */
+add_filter('mce_external_plugins', function($plugins) {
+ 
+		 $plugins['expand_button'] = get_template_directory_uri()
+				 . '/js/editor-button.js?v='
+				 . filemtime(get_template_directory() . '/js/editor-button.js');
+ 
+		 return $plugins;
+ });
+
+/**
+ * Add button to the Classic Editor toolbar.
+ */
+add_filter('mce_buttons', function($buttons) {
+		$buttons[] = 'expand_button';
+
+		return $buttons;
+});
+
+add_filter('wp_kses_allowed_html', function($tags, $context) {
+		if ($context === 'post' && isset($tags['a'])) {
+				$tags['a']['download'] = true;
+		}
+
+		return $tags;
+}, 10, 2);
