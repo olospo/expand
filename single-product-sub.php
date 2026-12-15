@@ -449,7 +449,7 @@ if (!empty($items)) :
 <!-- Testimonials -->
 <section class="offering testimonials hidden-section always-show">
   <div class="container">
-    <div class="product twelve columns" style="background: url('<?php echo get_site_url(); ?>/wp-content/uploads/2023/10/Expand_WEB_Cover_Sparks-green_RGB.jpg') center center no-repeat; background-size:cover;">
+    <div class="product twelve columns" style="background: url('<?php echo get_site_url(); ?>/wp-content/uploads/2026/11/glass-sheets.jpg') center center no-repeat; background-size:cover;">
       <?php while ( have_rows('testimonials') ) : the_row(); ?>
         <?php 
           $quote   = get_sub_field('quote');
