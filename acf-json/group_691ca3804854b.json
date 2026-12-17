@@ -641,7 +641,7 @@
             "layout": "block",
             "pagination": 0,
             "min": 0,
-            "max": 6,
+            "max": 12,
             "collapsed": "",
             "button_label": "Add Insight",
             "rows_per_page": 20,
@@ -1347,5 +1347,5 @@
     "display_title": "",
     "enable_acf_abilities": 1,
     "ai_description": "",
-    "modified": 1797331977
+    "modified": 1797510136
 }
